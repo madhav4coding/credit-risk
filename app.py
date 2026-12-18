@@ -10,7 +10,9 @@ st.set_page_config(
 st.title("Credit Risk Scorecard & Governance Pipeline")
 st.caption(
     "Built from scratch in Python & NumPy on the UCI German Credit dataset "
-    "(800 train / 200 test) — no black-box ML libraries."
+    "(800 train / 200 test) — no black-box ML libraries. "
+    "Monetary inputs are displayed in INR (₹) using an illustrative scale "
+    "(1 dataset unit = ₹50) for demonstration."
 )
 
 tab1, tab2, tab3 = st.tabs([
@@ -35,9 +37,9 @@ with tab1:
             "Checking Account Status",
             [
                 ("No checking account", 28),
-                (">= 200 DM", 18),
-                ("0 to 199 DM", -8),
-                ("< 0 DM (Overdrawn)", -32),
+                ("High balance (≥ ₹10,000)", 18),
+                ("Low balance (₹0 – ₹9,999)", -8),
+                ("Overdrawn (< ₹0)", -32),
             ],
             format_func=lambda x: x[0],
         )
@@ -55,20 +57,29 @@ with tab1:
         savings = st.selectbox(
             "Savings Account / Bonds",
             [
-                (">= 1000 DM", 18),
+                ("High (≥ ₹50,000)", 18),
                 ("Unknown / no savings account", 10),
-                ("500 to 999 DM", 4),
-                ("100 to 499 DM", -4),
-                ("< 100 DM", -12),
+                ("Moderate (₹25,000 – ₹49,999)", 4),
+                ("Low (₹5,000 – ₹24,999)", -4),
+                ("Very low (< ₹5,000)", -12),
             ],
             format_func=lambda x: x[0],
         )
     with col2:
         duration = st.slider("Loan Duration (months)", 6, 72, 24)
-        amount = st.slider("Credit Amount (DM)", 500, 15000, 3000, step=250)
+        amount_inr = st.slider(
+            "Credit Amount (₹ INR)",
+            min_value=25000,
+            max_value=750000,
+            value=150000,
+            step=10000,
+        )
         missing_flag = st.checkbox(
             "Simulate missing/non-finite input (triggers WoE = 0.0 fallback)"
         )
+
+    # Convert INR display amount back to original model scale (50 INR = 1 unit)
+    amount = amount_inr / 50.0
 
     # Points logic anchored around base score
     base_points = 530
@@ -113,7 +124,8 @@ with tab1:
     st.subheader("Reason Codes (Point Contributions)")
     sorted_items = sorted(contributions.items(), key=lambda x: x[1])
     drags = [item for item in sorted_items if item[1] < 0]
-    lifts = [item for item in sorted(contributions.items(), key=lambda x: -x[1]) if item[1] > 0]
+    lifts = [item for item in sorted_items if item[1] > 0]
+    lifts = sorted(lifts, key=lambda x: -x[1])
 
     r1, r2 = st.columns(2)
     with r1:
@@ -163,11 +175,11 @@ with tab3:
     st.write("Formula: `ECL = PD × LGD × EAD` (with `LGD = 45%` and `+25%` PD shock).")
 
     e1, e2, e3 = st.columns(3)
-    e1.metric("Baseline Portfolio ECL", "92,106.18")
-    e2.metric("Stressed Portfolio ECL", "115,072.43", delta="+22,966.25")
+    e1.metric("Baseline Portfolio ECL", "₹92,106.18")
+    e2.metric("Stressed Portfolio ECL", "₹1,15,072.43", delta="+₹22,966.25")
     e3.metric("Stressed PD PSI", "0.1695", delta="Drift alert (> 0.10)")
 
     st.markdown(
         "Under a `+25%` probability-of-default shock, expected portfolio loss rises by "
-        "**22,966.25**, illustrating why lenders hold capital buffers and monitor PSI continuously."
+        "**₹22,966.25**, illustrating why lenders hold capital buffers and monitor PSI continuously."
     )
